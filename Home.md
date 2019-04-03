@@ -64,7 +64,8 @@ Volume volume2 = new Volume("/opt/webapp2");
 
 CreateContainerResponse container = dockerClient.createContainerCmd("busybox")
    .withVolumes(volume1, volume2)
-   .withBinds(new Bind("/src/webapp1", volume1, true), new Bind("/src/webapp2", volume2))
+   .withHostConfig(HostConfig.newHostConfig()
+           .withBinds(new Bind("/src/webapp1", volume1, true), new Bind("/src/webapp2", volume2)))
    .withCmd("true")
    .exec();
 
@@ -79,13 +80,14 @@ ExposedPort tcp22 = ExposedPort.tcp(22);
 ExposedPort tcp23 = ExposedPort.tcp(23);
 
 Ports portBindings = new Ports();
-portBindings.bind(tcp22, Ports.Binding(11022));
-portBindings.bind(tcp23, Ports.Binding(11023));
+portBindings.bind(tcp22, Ports.Binding.bindPort(11022));
+portBindings.bind(tcp23, Ports.Binding.bindPort(11023));
 
 CreateContainerResponse container = dockerClient.createContainerCmd("busybox")
    .withCmd("true")
    .withExposedPorts(tcp22, tcp23)
-   .withPortBindings(portBindings)
+   .withHostConfig(HostConfig.newHostConfig()
+           .withPortBindings(portBindings))
    .exec();
 
 dockerClient.startContainerCmd(container.getId()).exec();
@@ -103,15 +105,17 @@ CreateContainerResponse container = dockerClient.createContainerCmd("busybox")
    .exec();
 
 Ports portBindings = new Ports();
-portBindings.bind(tcp22, Ports.Binding(null));
-portBindings.bind(tcp23, Ports.Binding(null));
+portBindings.bind(tcp22, Ports.Binding.empty());
+portBindings.bind(tcp23, Ports.Binding.empty());
 
 CreateContainerResponse container = dockerClient
    .createContainerCmd("busybox")
    .withCmd("sleep", "9999")
    .withExposedPorts(tcp22, tcp23)
-   .withPortBindings(portBindings)
-   .withPublishAllPorts(true).exec();
+   .withHostConfig(HostConfig.newHostConfig()
+           .withPortBindings(portBindings)
+           .withPublishAllPorts(true))
+   .exec();
 
 dockerClient.startContainerCmd(container.getId()).exec();
 ```
@@ -130,7 +134,8 @@ dockerClient.startContainerCmd(container1.getId()).exec();
 CreateContainerResponse container2 = dockerClient.createContainerCmd("busybox")
    .withCmd("true")
    .withName("container2")
-   .withLinks(new Link("container1", "container1Link"))
+   .withHostConfig(HostConfig.newHostConfig()
+          .withLinks(new Link("container1", "container1Link")))
    .exec();
 
 dockerClient.startContainerCmd(container2.getId())
@@ -139,23 +144,24 @@ dockerClient.startContainerCmd(container2.getId())
 ###### Create two containers with mount binded volumes and inherit its volumes in a third container
 
 ```java
-
 CreateContainerResponse container1 = dockerClient
    .createContainerCmd("busybox")
    .withCmd("sleep", "9999")
    .withName("container1")
-   .withBinds(new Bind("/src/webapp1", new Volume("/opt/webapp1")))
+   .withHostConfig(HostConfig.newHostConfig()
+          .withBinds(new Bind("/src/webapp1", new Volume("/opt/webapp1"))))
    .exec();
-		
+
 dockerClient.startContainerCmd(container1.getId()).exec();
 
 CreateContainerResponse container2 = dockerClient
    .createContainerCmd("busybox")
    .withCmd("sleep", "9999")
    .withName("container2")
-   .withBinds(new Bind("/src/webapp2", new Volume("/opt/webapp2")))
+   .withHostConfig(HostConfig.newHostConfig()
+          .withBinds(new Bind("/src/webapp2", new Volume("/opt/webapp2"))))
    .exec();
-		
+
 dockerClient.startContainerCmd(container2.getId()).exec();
 
 // create a third container with all volumes from container1 and container2
@@ -163,13 +169,14 @@ CreateContainerResponse container3 = dockerClient
    .createContainerCmd("busybox")
    .withCmd("sleep", "9999")
    .withName("container3")
-   .withVolumesFrom(new VolumesFrom("container1"), new VolumesFrom("container2"))
+   .withHostConfig(HostConfig.newHostConfig()
+          .withVolumesFrom(new VolumesFrom("container1"), new VolumesFrom("container2")))
    .exec();
 
 dockerClient.startContainerCmd(container3.getId()).exec();
 
 ```
-###### Handle events 
+###### Handle events
 
 ```java
 EventsResultCallback callback = new EventsResultCallback() {
@@ -197,4 +204,3 @@ BuildImageResultCallback callback = new BuildImageResultCallback() {
 
 dockerClient.buildImageCmd(baseDir).exec(callback).awaitImageId();
 ```
-
